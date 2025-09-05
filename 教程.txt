@@ -1,0 +1,168 @@
+# 电商订单管理系统 GitHub 跟踪日志生成脚本 - 所需物料清单及配置指南
+要让脚本正常运行，需准备 **本地文件类物料**（环境配置、脚本文件）和 **链接类物料**（权限令牌、仓库操作工具），以下是完整物料及详细配置步骤，适配脚本中“自动爬取Bug/PR、生成文档并上传”的核心逻辑。
+
+
+## 一、本地文件类物料（共4类，含生成示例）
+本地文件需匹配脚本 `CONFIG` 配置（如仓库名、分支名、文档路径），确保脚本能加载环境、执行逻辑并上传结果。
+
+
+### 1. 脚本运行核心依赖：`.env`（环境变量文件）
+#### 用途
+存储 GitHub 认证信息（`GITHUB_TOKEN` 和 `GITHUB_ORG`），脚本通过 `load_environment` 函数加载，是调用 GitHub API 的必要条件。  
+#### 生成内容（复制到文件，替换 `<>` 内实际值）
+```env
+# .env 文件（与脚本 github_order_tracking_generator.py 在同一目录）
+# 1. GitHub 个人访问令牌（需 repo 权限，生成方法见「链接类物料1」）
+GITHUB_TOKEN=<your_github_personal_access_token>
+# 2. GitHub 组织名（订单系统仓库所属组织，如脚本默认的 "ecommerce-team"）
+GITHUB_ORG=<your_github_organization>  # 必须与订单系统仓库的组织一致
+```
+#### 关键要求
+- 放置位置：必须与脚本在同一文件夹；  
+- 安全提醒：**务必添加到 `.gitignore`**（避免提交到代码库泄露 Token），后续会生成 `.gitignore` 物料；  
+- 权限说明：Token 需包含 `repo` 全权限（确保能爬取 Issue/PR、创建分支、上传文件）。
+
+
+### 2. 核心执行文件：`github_order_tracking_generator.py`（脚本本身）
+#### 用途
+脚本入口文件，包含“环境加载、数据爬取、文档生成、文件上传”全流程逻辑，需从用户提供的样例代码复制并保存。  
+#### 生成方式
+1. 复制用户提供的完整样例代码；  
+2. 在项目根目录新建文件，命名为 `github_order_tracking_generator.py`；  
+3. 将复制的代码粘贴到文件中，**无需修改核心逻辑**，仅需确认 `CONFIG` 中的配置与实际仓库匹配（如 `target_repo` 为订单系统仓库名）。  
+#### 关键检查（避免脚本报错）
+- 确认脚本中 `CONFIG["target_repo"]` 与实际订单系统仓库名一致（默认 `ecommerce-order-system`，需替换为真实仓库名）；  
+- 确认 `CONFIG["target_branch"]` 为仓库中存在的开发分支（默认 `develop`，若实际分支名不同需修改）。
+
+
+### 3. 辅助安全文件：`.gitignore`（避免敏感文件提交）
+#### 用途
+防止 `.env` 等敏感文件被误提交到 GitHub，同时忽略 Python 缓存文件，避免冗余。  
+#### 生成内容
+```
+# .gitignore 文件（与脚本、.env 在同一目录）
+# 1. 忽略环境变量文件（核心敏感文件）
+.env
+# 2. 忽略 Python 依赖缓存和编译文件
+__pycache__/
+venv/
+*.pyc
+*.pyo
+*.pyd
+# 3. 忽略日志文件（若后续添加日志功能）
+*.log
+# 4. 忽略本地生成的临时文档（脚本会自动上传到 GitHub，本地无需保留）
+docs/*.md
+reports/*.md
+```
+
+
+### 4. Python 依赖库：安装命令
+#### 用途
+脚本依赖以下库实现 API 调用、环境加载、Base64 编码等功能，需提前安装。  
+#### 安装命令（终端执行）
+```bash
+# 确保已安装 Python3（推荐 3.8+），执行以下命令安装依赖
+pip install requests python-dotenv
+```
+#### 依赖说明
+- `requests`：调用 GitHub API（爬取 Issue/PR、创建分支、上传文件）；  
+- `python-dotenv`：加载 `.env` 文件中的环境变量；  
+- 内置库：`base64`（文档内容编码）、`datetime`（生成文档时间）、`re`（匹配订单号/模块）无需额外安装。
+
+
+## 二、链接类物料（共4类，含操作步骤）
+链接类物料用于获取权限、创建仓库、配置标签，确保脚本能正常爬取数据和上传文档。
+
+
+### 1. GitHub 个人访问令牌（PAT）生成链接（核心权限）
+#### 用途
+生成 `.env` 中必需的 `GITHUB_TOKEN`，需具备“爬取 Issue/PR、创建分支、上传文件”的权限，是脚本执行的核心前提。  
+#### 链接地址
+[GitHub PAT 创建页](https://github.com/settings/tokens/new)  
+#### 操作步骤（3步完成）
+1. **填写基本信息**：  
+   - 「Note」：输入令牌用途（如 `Ecommerce-Order-Tracking-Token`）；  
+   - 「Expiration」：选择「No expiration」（避免频繁重新生成，生产环境可设短期）。  
+2. **勾选权限**（仅勾选必需权限，最小权限原则）：  
+   - 展开「repo」→ 勾选 **所有子权限**（`repo:status`、`repo_deployment` 等，确保能访问仓库数据、创建分支、上传文件）；  
+   - 无需勾选其他权限（如 `workflow`、`user` 等）。  
+3. **生成并保存**：  
+   - 点击「Generate token」；  
+   - 复制生成的令牌（**仅显示一次**），立即粘贴到 `.env` 的 `GITHUB_TOKEN` 字段。
+
+
+### 2. 目标仓库创建链接（若订单系统仓库不存在）
+#### 用途
+若脚本配置的 `target_repo`（默认 `ecommerce-order-system`）仓库尚未创建，需先在 GitHub 上创建该仓库，作为 Bug/PR 的存储载体和文档上传目标。  
+#### 链接地址
+[GitHub 仓库创建页](https://github.com/new)  
+#### 操作步骤
+1. **仓库基本配置**：  
+   - 「Repository name」：输入 `ecommerce-order-system`（需与脚本 `CONFIG["target_repo"]` 完全一致）；  
+   - 「Description」：输入“电商订单管理系统（含 Bug 跟踪、PR 整合功能）”；  
+   - 「Visibility」：选择「Private」（订单系统含敏感数据，建议私有）。  
+2. **初始化配置**：  
+   - 勾选「Add a README file」；  
+   - 勾选「Create a branch named 'develop' for me」（创建脚本默认的开发分支 `develop`，避免后续分支不存在报错）；  
+   - 点击「Create repository」完成创建。
+
+
+### 3. 订单系统仓库标签配置（脚本爬取数据的前提）
+#### 用途
+脚本通过 `CONFIG["filter"]` 中的标签筛选订单相关 Bug/PR（如 `bug:order-fail`、`feature:order-flow`），需确保仓库中已创建这些标签，否则无法爬取到数据。  
+#### 操作步骤（GitHub 网页端）
+1. 打开订单系统仓库 → 点击「Issues」→ 右侧「Labels」→ 「New label」；  
+2. 按脚本 `CONFIG["filter"]` 配置创建以下标签（名称、颜色需完全匹配）：  
+   | 标签类型       | 标签名称                | 颜色（Hex） | 描述                     |
+   |----------------|-------------------------|-------------|--------------------------|
+   | Bug 标签       | `bug:order-fail`        | `#d73a4a`   | 订单创建失败相关 Bug     |
+   | Bug 标签       | `bug:payment-error`     | `#d73a4a`   | 支付流程相关 Bug         |
+   | Bug 标签       | `bug:stock-mismatch`    | `#d73a4a`   | 库存不匹配相关 Bug       |
+   | 功能 PR 标签   | `feature:order-flow`    | `#0e8a16`   | 订单流程优化 PR          |
+   | 功能 PR 标签   | `feature:payment`       | `#0e8a16`   | 支付功能相关 PR          |
+   | 功能 PR 标签   | `feature:refund`        | `#0e8a16`   | 退款功能相关 PR          |
+3. 点击「Create label」完成创建，确保所有标签名称与脚本配置一致。
+
+
+### 4. 参考文档链接（解决配置疑问）
+| 文档用途                | 官方链接                                                                 | 作用说明                                  |
+|-------------------------|--------------------------------------------------------------------------|-----------------------------------------|
+| GitHub API Issue 接口   | [Issues API 文档](https://docs.github.com/en/rest/issues/issues)          | 理解脚本如何爬取 Bug 问题                |
+| GitHub API PR 接口      | [Pulls API 文档](https://docs.github.com/en/rest/pulls/pulls)            | 理解脚本如何爬取功能 PR                  |
+| GitHub API 分支接口     | [Branches API 文档](https://docs.github.com/en/rest/branches/branches)    | 排查脚本创建文档分支失败问题              |
+| GitHub API 文件上传     | [Contents API 文档](https://docs.github.com/en/rest/repos/contents)       | 理解脚本如何上传生成的跟踪文档            |
+
+
+## 三、脚本运行前的关键检查清单（避免执行失败）
+1. [ ] `.env` 文件已创建，`GITHUB_TOKEN`（含 repo 权限）和 `GITHUB_ORG` 填写正确；  
+2. [ ] 订单系统仓库（`ecommerce-order-system`）已创建，且 `develop` 分支存在；  
+3. [ ] 仓库中已创建脚本所需的标签（`bug:order-fail`、`feature:order-flow` 等）；  
+4. [ ] 仓库中存在至少 1 个带 Bug 标签的已关闭 Issue 和 1 个带功能标签的开放 PR（便于脚本测试爬取逻辑）；  
+5. [ ] Python 依赖库（requests、python-dotenv）已安装；  
+6. [ ] 脚本 `CONFIG` 中的 `target_repo`、`target_branch` 与实际仓库配置一致；  
+7. [ ] `.env` 已添加到 `.gitignore`。
+
+
+## 四、脚本运行与结果查看
+1. **运行命令**（终端进入脚本所在目录）：  
+   ```bash
+   python github_order_tracking_generator.py
+   ```
+2. **成功标志**：  
+   - 终端输出 `✅ 所有订单系统跟踪文档生成并上传成功！`；  
+   - 显示文档存储分支（`docs/order-tracking-logs`）和生成的 4 个文件（变更日志、迁移指南等）；  
+   - 打开订单系统仓库的 `docs/order-tracking-logs` 分支，可看到 `docs/` 和 `reports/` 目录下的生成文档。  
+3. **常见失败排查**：  
+   - 若“创建分支失败”：检查 `develop` 分支是否存在，或 Token 是否有创建分支的权限；  
+   - 若“未爬取到数据”：检查仓库标签是否与脚本配置一致，或 Issue/PR 是否带有对应标签；  
+   - 若“上传文件失败”：检查 Token 是否有仓库写入权限，或文档路径是否符合仓库目录结构。
+
+
+## 五、关键注意事项（确保脚本长期可用）
+1. **标签一致性**：后续新增订单相关 Bug/PR 时，需添加脚本配置的标签（如 `bug:payment-error`），否则脚本无法爬取；  
+2. **分支维护**：`develop` 分支需长期存在（脚本基于该分支创建文档分支），若分支名变更需同步修改脚本 `CONFIG["target_branch"]`；  
+3. **Token 有效期**：若 Token 设置了有效期，到期前需重新生成并更新 `.env` 文件，避免脚本执行失败；  
+4. **文档覆盖**：脚本每次运行会覆盖已有文档（基于相同路径和分支），若需保留历史文档，可在脚本中修改 `upload_file_to_github` 函数的提交逻辑（如添加日期后缀）。
+
+完成以上物料准备后，脚本即可自动爬取订单系统的 Bug/PR 数据，生成标准化跟踪文档并上传到 GitHub，无需人工干预，提升团队协作效率。
